@@ -1,9 +1,13 @@
 gradio>=4.44
-# Gradio 4 (seule version possible avec Python 3.9) ne fonctionne pas avec les versions récentes de ces deux bibliothèques :
-huggingface_hub<1.0
-pydantic<2.11
+# Gradio 4 (seule version possible avec Python 3.9) ne fonctionne pas avec les versions récentes de ces deux
+# bibliothèques. Les limites ne s'appliquent qu'à Python 3.9 : sur Python 3.10+, elles forceraient pip à
+# compiler pydantic-core depuis les sources (Rust), ce qui échoue sur Python 3.14.
+huggingface_hub<1.0 ; python_version < "3.10"
+pydantic<2.11 ; python_version < "3.10"
 numpy
 pillow
+qrcode                # QR code vers l'AR mobile (python app.py --lan ou --share)
+cryptography          # certificat HTTPS local pour python app.py --lan
 # Un seul des deux suffit pour faire tourner le modèle :
-ai-edge-litert        # interpréteur TFLite léger (Linux/macOS)
-# tensorflow          # à utiliser sous Windows, ou si ai-edge-litert ne s'installe pas
+ai-edge-litert        # interpréteur TFLite léger (Linux, macOS, Windows)
+# tensorflow          # en secours, si ai-edge-litert ne s'installe pas

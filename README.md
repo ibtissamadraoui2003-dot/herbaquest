@@ -5,7 +5,7 @@ Reconnaissance de 47 espèces de plantes par deep learning, pensée pour la réa
 
 > Projet de Master — *Ingénierie & Analytique des Données Appliquées à l'Industrie du Gaming* (IADAIG),
 > ENS de Fès, Université Sidi Mohamed Ben Abdellah — Module Deep Learning 2026/2027.
-> **Ibtissam Draoui · Aya Laazizi · Majda Bakhari**
+> **Ibtissam Draoui 
 
 ![Application HerbaQuest : une photo de Monstera déclenche le quiz d'observation](docs/demo.png)
 
@@ -14,6 +14,38 @@ Reconnaissance de 47 espèces de plantes par deep learning, pensée pour la réa
 1. **Un classifieur** compare quatre architectures (CNN de zéro, MobileNetV2, ResNet50V2, EfficientNetB0) sur trois axes : précision, robustesse aux conditions de prise de vue, latence embarquée.
 2. **Une confiance fiable** : le modèle est calibré (mise à l'échelle en température), puis sa confiance décide de ce qui se passe dans le jeu.
 3. **Un jeu** : confiance élevée → carte débloquée ; confiance moyenne → quiz d'observation entre trois espèces ; confiance faible → « rescanne ». L'erreur du modèle devient un moment d'apprentissage.
+4. **La réalité augmentée** : en mode AR, la caméra filme en direct et l'étiquette pédagogique (nom, confiance, toxicité, anecdote) est dessinée sur la vidéo, accrochée à la plante visée. Une application web mobile fait tourner le modèle **dans le navigateur du téléphone**.
+5. **Le repli sur la famille** : quand le modèle hésite entre deux espèces voisines (Monstera ou Pothos ?), il additionne leurs probabilités par famille botanique et annonce « 🌿 Famille sûre : Aracées », puis le quiz porte sur l'espèce.
+
+## Mode réalité augmentée
+
+![Mode AR : le viseur devient vert et l'étiquette pédagogique s'accroche à la plante](docs/ar_demo.png)
+
+*Rendu du mode AR par l'application, avec le vrai modèle, sur une image de test.*
+
+| Étape | Ce que fait l'application |
+|---|---|
+| Viseur | Seul le carré visé est envoyé au modèle : l'élève cadre la plante, le fond ne perturbe pas la prédiction. |
+| Suivi temporel | Moyenne mobile des probabilités sur les dernières images ; la carte n'est proposée que si la même espèce reste en tête 3 images de suite, pour que l'étiquette ne clignote pas. |
+| Superposition | Viseur **vert** (plante reconnue), **ambre** (hésitation, avec les espèces concurrentes) ou **gris** (rien de reconnu) ; étiquette avec nom, nom scientifique, barre de confiance calibrée, toxicité pour les chats et anecdote. |
+| Jeu | Le bouton **Capturer** débloque la carte de la plante dans le viseur et donne l'XP, comme le scanner photo. |
+
+Le code est dans `app/ar.py` (numpy et Pillow seulement) ; l'onglet « 🥽 Mode AR (live) » de `app/app.py` le relie au modèle. Chaque image prend environ 50 ms sur un CPU de portable (modèle et dessin compris).
+
+### Application AR mobile (dans le navigateur)
+
+| | |
+|---|---|
+| ![AR mobile : viseur vert, étiquette accrochée à la plante](docs/webapp_ar.jpg) | ![Déblocage de carte avec animation](docs/webapp_card.jpg) |
+
+Le dossier `webapp/` contient une application web autonome : le modèle TFLite tourne **sur l'appareil** avec [LiteRT.js](https://ai.google.dev/edge/litert/web) (WebGPU si disponible, sinon WebAssembly), aucune image ne quitte le téléphone. Caméra arrière en plein écran, viseur animé dont la couleur suit la confiance, étiquette avec anneau de confiance, repli sur la famille, carte qui se retourne avec particules et son, quiz, herbier de 47 cases et progression gardée dans le téléphone.
+
+- Elle est servie par l'application Gradio à l'adresse **`/ar/`** : `python app.py` puis http://127.0.0.1:7860/ar/ (webcam du PC), ou `python app.py --share` puis `<lien https>/ar/` sur le téléphone.
+- **QR code** : avec `--lan` ou `--share`, une page s'ouvre sur l'ordinateur avec un grand QR code à scanner (le même s'affiche dans le terminal, et sur la page **`/qr`**). Rien à installer sur le téléphone : le QR code ouvre l'application dans son navigateur. Un second QR code ouvre le mode démo.
+- **`--lan` (recommandé)** : le téléphone se connecte directement à l'ordinateur sur le **même Wi-Fi**, en HTTPS avec un certificat créé localement (`app/.cert/`), sans tunnel ni Internet. Au premier accès, le téléphone avertit que la connexion n'est pas privée : *Paramètres avancés* → *Continuer*. Si Windows demande l'accès réseau pour Python, autorisez les réseaux privés.
+- **`--share`** passe par le tunnel de Gradio (`frpc`). Windows Defender le bloque souvent (« application potentiellement indésirable ») : dans ce cas, utilisez `--lan`.
+- **Mode démo** : `/ar/?demo=1` analyse une photo de Monstera incluse, sans caméra (utile si la salle est sombre ou si la caméra est refusée). Le bouton « Photo » analyse n'importe quelle image du téléphone.
+- Après un nouvel entraînement : `python webapp/sync_assets.py` recopie le modèle et les fiches dans `webapp/data/` (et fixe la taille de lot du modèle à 1, ce qu'exige LiteRT.js).
 
 ## Résultats
 
@@ -42,15 +74,22 @@ Reconnaissance de 47 espèces de plantes par deep learning, pensée pour la réa
 ```
 HerbaQuest_notebook.ipynb   Pipeline complet : EDA → prétraitement → modèles → évaluation → export
 app/
-  app.py                    Application Gradio (scanner, cartes, XP, quiz, collection)
+  app.py                    Application Gradio (scanner, mode AR, cartes, XP, quiz, collection)
+  ar.py                     Mode réalité augmentée : viseur, suivi temporel, superposition sur la vidéo
+webapp/                     Application AR mobile (HTML/JS, modèle exécuté dans le navigateur avec LiteRT.js)
+  sync_assets.py            Recopie modèle et fiches depuis app/ vers webapp/data/
   plant_cards.json          47 fiches pédagogiques
   requirements.txt
   export/                   Modèle TFLite de la démo + métadonnées (produits par le notebook)
 paper/
-  paper.tex                 Article IEEE double colonne, 3 pages
+  paper_short.tex           Article à rendre : IEEE double colonne, 3 pages, les 6 parties du sujet
+  paper.tex                 Version longue (état de l'art, fondements, toutes les tables), document de référence
   paper_assets/             Chiffres et figures injectés automatiquement (produits par le notebook)
 figures/                    Principales figures de l'évaluation
-docs/                       Capture de l'application
+docs/                       Captures de l'application
+presentation/
+  HerbaQuest_soutenance.pptx  Diapositives de la soutenance (28 diapos, notes de l'orateur)
+  build_deck.js             Générateur des diapositives (pptxgenjs)
 ```
 
 ## Reproduire
@@ -69,11 +108,13 @@ cd app
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python app.py          # puis ouvrir http://127.0.0.1:7860
+python app.py --lan    # téléphone sur le même Wi-Fi : HTTPS local + QR code à scanner (le navigateur exige HTTPS pour la caméra)
+python app.py --share  # variante par Internet (tunnel Gradio, parfois bloqué par l'antivirus)
 ```
 
 Le modèle de la démo (`app/export/model.tflite`) est inclus dans le dépôt. Les autres modèles se régénèrent avec le notebook.
 
-**3. Article** : décompressez `herbaquest_paper_assets.zip` dans `paper/paper_assets/`, puis compilez `paper.tex` (pdfLaTeX, par exemple sur Overleaf).
+**3. Article** : décompressez `herbaquest_paper_assets.zip` dans `paper/paper_assets/`, puis compilez `paper_short.tex` (la version de 3 pages à rendre) avec pdfLaTeX, par exemple sur Overleaf : *New Project → Upload Project* avec le dossier `paper/` entier. La version longue `paper.tex` se compile de la même façon.
 
 ## Méthode
 
@@ -89,14 +130,16 @@ Le modèle de la démo (`app/export/model.tflite`) est inclus dans le dépôt. L
 | Explicabilité | Grad-CAM, erreurs les plus confiantes | Vérifier que le modèle regarde la plante |
 | Robustesse | 5 dégradations × 5 sévérités | Conditions réelles d'un scan |
 | Calibration | Température + seuils choisis sur la validation | Une confiance fiable pour piloter le jeu |
+| Repli hiérarchique | Probabilité d'une famille = somme de ses espèces (cellule 5.5b) | Une hésitation entre espèces voisines donne quand même une réponse juste |
 | Embarqué | TensorFlow Lite, version quantifiée | Latence et taille sur mobile |
 
 ## Limites
 
-- Images collectées sur le Web, pas de vrais scans en réalité augmentée.
+- Images d'entraînement et de test collectées sur le Web, pas des images filmées en mode AR.
+- Le mode AR est une superposition 2D accrochée au viseur : pas de détection d'objet ni de suivi 3D de la plante (piste : un détecteur type SSD-MobileNet, ou ARCore / WebXR).
 - Étiquettes non validées par des botanistes.
 - Hyperparamètres cherchés sur une seule architecture, une seule graine d'entraînement.
-- Latence mesurée sur un CPU de serveur, pas sur un téléphone.
+- Latence mesurée sur un CPU de serveur, pas sur un téléphone (l'application web affiche la sienne en direct).
 - Les informations de toxicité des fiches sont indicatives et ne remplacent pas un avis vétérinaire.
 
 ## Données et licence

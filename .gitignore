@@ -1,5 +1,7 @@
 # Environnement Python
 .venv/
+# Certificat HTTPS local de python app.py --lan (clé privée)
+app/.cert/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
@@ -23,3 +25,9 @@ app/export/*
 *.log
 *.out
 *.synctex.gz
+
+.venv/
+__pycache__/
+.DS_Store
+.cert/
+.gradio/

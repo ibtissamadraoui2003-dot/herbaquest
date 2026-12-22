@@ -1,0 +1,50 @@
+HERBAQUEST - HOW TO RUN THE APP / COMMENT LANCER L'APPLICATION
+================================================================
+
+Needs Python 3.10 or newer (python.org). Commands for Windows PowerShell.
+Il faut Python 3.10 ou plus récent (python.org). Commandes pour PowerShell (Windows).
+
+
+1) INSTALL - ONE TIME ONLY / INSTALLATION - UNE SEULE FOIS
+----------------------------------------------------------
+
+cd herbaquest-main\app
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+
+
+2) START THE APP / LANCER L'APPLICATION
+---------------------------------------
+
+cd herbaquest-main\app
+
+On the PC only / Sur le PC seulement:
+    .venv\Scripts\python app.py
+    then open / puis ouvrir:  http://127.0.0.1:7860
+    AR mobile version on the PC webcam / version AR mobile sur la webcam du PC:  http://127.0.0.1:7860/ar/
+
+With a phone (QR code) / Avec un téléphone (QR code):
+    .venv\Scripts\python app.py --lan
+
+    - The phone must be on the SAME Wi-Fi as the PC.
+      Le téléphone doit être sur le MÊME Wi-Fi que le PC.
+    - If Windows asks for network access for Python: click "Allow" (private networks).
+      Si Windows demande l'accès réseau pour Python : cliquer « Autoriser » (réseaux privés).
+    - A page with a QR code opens on the PC: scan it with the phone.
+      Une page avec un QR code s'ouvre sur le PC : la scanner avec le téléphone.
+    - The phone says "connection not private": tap "Advanced" then "Continue", then allow the camera.
+      Le téléphone dit « connexion non privée » : toucher « Paramètres avancés » puis « Continuer », puis autoriser la caméra.
+    - No camera or too dark: scan the small QR code (demo mode).
+      Pas de caméra ou trop sombre : scanner le petit QR code (mode démo).
+    - If the phone cannot connect (school Wi-Fi): use the phone's hotspot and connect the PC to it.
+      Si le téléphone ne se connecte pas (Wi-Fi de l'école) : partage de connexion du téléphone, et y connecter le PC.
+
+Do not use --share on this PC: Windows Defender blocks it. Use --lan.
+Ne pas utiliser --share sur ce PC : Windows Defender le bloque. Utiliser --lan.
+
+
+3) STOP / ARRÊTER
+-----------------
+
+Press Ctrl + C in the PowerShell window.
+Appuyer sur Ctrl + C dans la fenêtre PowerShell.

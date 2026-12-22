@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b241b">
+  <title>HerbaQuest AR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Scène : caméra (ou image de démonstration) en plein écran -->
+  <div id="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <img id="stillBg" alt="" hidden>
+    <img id="still" alt="" hidden>
+    <div id="shade"></div>
+  </div>
+
+  <!-- Viseur et étiquette AR -->
+  <div id="reticle" class="zone-rescan" hidden>
+    <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+    <div class="scanline"></div>
+  </div>
+  <div id="label" class="zone-rescan" hidden>
+    <div class="arrow"></div>
+    <div class="label-head">
+      <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="19" class="ring-bg"/>
+        <circle cx="22" cy="22" r="19" class="ring-fg" id="ringFg"/>
+      </svg>
+      <span class="ring-txt" id="ringTxt">0%</span>
+      <div class="label-names">
+        <div class="label-name" id="lName">Cadre une plante</div>
+        <div class="label-sci" id="lSci">dans le viseur</div>
+      </div>
+    </div>
+    <div class="chips" id="lChips"></div>
+    <div class="label-fact" id="lFact"></div>
+    <div class="label-hint" id="lHint"></div>
+  </div>
+
+  <!-- Barre du haut : progression -->
+  <header id="hud" hidden>
+    <div class="hud-left">
+      <span class="logo">🌿</span>
+      <div>
+        <div class="hud-level">Niveau <b id="hLevel">1</b></div>
+        <div class="xpbar"><div id="hXp"></div></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <span class="pill" id="hCards">0 / 47</span>
+      <span class="pill dim" id="hPerf">—</span>
+    </div>
+  </header>
+
+  <!-- Barre du bas : actions -->
+  <nav id="dock" hidden>
+    <button class="dock-btn" id="btnHerbier" aria-label="Herbier"><span>📖</span><small>Herbier</small></button>
+    <button id="shutter" class="zone-rescan" aria-label="Capturer"><span></span></button>
+    <button class="dock-btn" id="btnPhoto" aria-label="Photo"><span>🖼️</span><small>Photo</small></button>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+  </nav>
+
+  <!-- Écran d'accueil -->
+  <section id="splash">
+    <div class="splash-glow"></div>
+    <div class="splash-inner">
+      <div class="splash-leaf">🌿</div>
+      <h1>HerbaQuest</h1>
+      <p class="tagline">Vise une plante. Découvre-la. Collectionne-la.</p>
+      <div class="splash-stats">
+        <span><b>47</b> espèces</span><span><b>89 %</b> de justesse</span><span><b>100 %</b> sur l'appareil</span>
+      </div>
+      <div class="loader" id="loader">
+        <div class="loader-bar"><div id="loadBar"></div></div>
+        <div class="loader-txt" id="loadTxt">Préparation…</div>
+      </div>
+      <button id="btnStart" class="cta" disabled>Chargement du modèle…</button>
+      <button id="btnDemo" class="ghost" disabled>Mode démo (sans caméra)</button>
+      <p class="fine">Le modèle de reconnaissance tourne dans ton navigateur : aucune image ne quitte ton appareil.</p>
+      <p class="credits">Ibtissam Draoui · Aya Laazizi · Majda Bakhari<br>Master IADAIG · ENS de Fès</p>
+    </div>
+  </section>
+
+  <!-- Révélation de carte -->
+  <section id="reveal" class="modal" hidden>
+    <canvas id="particles"></canvas>
+    <div class="reveal-title" id="revealTitle">Nouvelle carte !</div>
+    <div class="flip" id="flip">
+      <div class="face back"><div class="back-art">🌿</div><div class="back-name">HerbaQuest</div></div>
+      <div class="face front" id="cardFront"></div>
+    </div>
+    <div class="reveal-xp" id="revealXp"></div>
+    <div class="reveal-actions">
+      <button class="cta small" id="btnBonus">Question bonus</button>
+      <button class="ghost small" id="btnContinue">Continuer</button>
+    </div>
+  </section>
+
+  <!-- Quiz (observation ou bonus) -->
+  <section id="quiz" class="modal" hidden>
+    <div class="sheet">
+      <div class="sheet-kicker" id="qKicker">Observation</div>
+      <h2 id="qTitle">Quelle plante as-tu devant toi ?</h2>
+      <div id="qChoices" class="choices"></div>
+      <div id="qFeedback" class="feedback"></div>
+      <button class="ghost small" id="qClose">Fermer</button>
+    </div>
+  </section>
+
+  <!-- Herbier -->
+  <section id="herbier" class="modal" hidden>
+    <div class="sheet tall">
+      <div class="herbier-head">
+        <div>
+          <div class="sheet-kicker">Ton herbier</div>
+          <h2><span id="hbCount">0</span> / 47 plantes</h2>
+        </div>
+        <button class="round" id="hbClose" aria-label="Fermer">✕</button>
+      </div>
+      <div class="rarity-row" id="hbRarity"></div>
+      <div class="grid" id="hbGrid"></div>
+      <button class="ghost small danger" id="hbReset">Recommencer l'herbier</button>
+    </div>
+  </section>
+
+  <div id="toast" hidden></div>
+
+  <!-- Images de travail (invisibles) -->
+  <canvas id="work" width="224" height="224" hidden></canvas>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

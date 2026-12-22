@@ -1,0 +1,136 @@
+% =====================================================================================
+% HerbaQuest — papier scientifique, VERSION COURTE (3 pages max, double colonne, IEEE)
+% Ibtissam Draoui, Aya Laazizi, Majda Bakhari — Master IADAIG, ENS de Fès (USMBA)
+%
+% C'est la version à rendre : elle suit exactement les six parties demandées par le sujet.
+% La version longue (paper.tex) reste disponible comme document de référence.
+% COMPILATION : pdfLaTeX (Overleaf : New Project > Upload Project, avec le dossier paper_assets/).
+% Les chiffres sont lus dans paper_assets/results_macros.tex, produit par le notebook.
+% =====================================================================================
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{graphicx,booktabs,xcolor,amsmath,cite,url}
+\graphicspath{{paper_assets/}}
+
+\newcommand{\todo}{\textcolor{red}{\textbf{??}}}
+% ---- Valeurs par défaut, remplacées par paper_assets/results_macros.tex --------------
+\newcommand{\nFiles}{\todo}\newcommand{\nClean}{\todo}\newcommand{\nRemoved}{\todo}
+\newcommand{\nClasses}{47}\newcommand{\imbalance}{\todo}\newcommand{\nDup}{\todo}
+\newcommand{\nConflict}{\todo}\newcommand{\nTrain}{\todo}\newcommand{\nVal}{\todo}
+\newcommand{\nTest}{\todo}\newcommand{\knnBaseline}{\todo}\newcommand{\bestModel}{\todo}
+\newcommand{\runnerUp}{\todo}\newcommand{\bestAcc}{\todo}\newcommand{\bestCiLow}{\todo}
+\newcommand{\bestCiHigh}{\todo}\newcommand{\bestF}{\todo}\newcommand{\bestTop}{\todo}
+\newcommand{\bestAuc}{\todo}\newcommand{\bestCpu}{\todo}\newcommand{\bestSize}{\todo}
+\newcommand{\scratchAcc}{\todo}\newcommand{\mcnemarP}{\todo}\newcommand{\tempT}{\todo}
+\newcommand{\eceBefore}{\todo}\newcommand{\eceAfter}{\todo}\newcommand{\thrHigh}{\todo}
+\newcommand{\thrLow}{\todo}\newcommand{\shareCard}{\todo}\newcommand{\accCard}{\todo}
+\newcommand{\shareQuiz}{\todo}\newcommand{\topQuiz}{\todo}\newcommand{\shareRescan}{\todo}
+\newcommand{\robBest}{\todo}\newcommand{\ablAugVal}{\todo}\newcommand{\ablNoAugVal}{\todo}
+\newcommand{\ablAugRob}{\todo}\newcommand{\ablNoAugRob}{\todo}\newcommand{\quantSize}{\todo}
+\newcommand{\quantAcc}{\todo}\newcommand{\hpLr}{\todo}\newcommand{\hpDropout}{\todo}
+\newcommand{\hpDense}{\todo}\newcommand{\hpSmooth}{\todo}\newcommand{\resultsRows}{}
+\InputIfFileExists{paper_assets/results_macros.tex}{}{}
+
+\newcommand{\fig}[3]{%
+  \IfFileExists{paper_assets/#1.pdf}{\includegraphics[width=#2]{#1.pdf}}%
+  {\fbox{\parbox[c][#3][c]{0.95\dimexpr#2\relax}{\centering\footnotesize\texttt{\detokenize{#1}.pdf}\\(générée par le notebook)}}}}
+
+\begin{document}
+\title{HerbaQuest : reconnaissance de plantes par transfert d'apprentissage pour une réalité augmentée éducative}
+\author{\IEEEauthorblockN{Ibtissam Draoui, Aya Laazizi, Majda Bakhari}
+\IEEEauthorblockA{Master IADAIG, École Normale Supérieure de Fès, Université Sidi Mohamed Ben Abdellah\\Projets de Deep Learning, 2026--2027}}
+\maketitle
+
+\begin{abstract}
+Nous reconnaissons \nClasses{} espèces de plantes d'intérieur pour HerbaQuest, une application de réalité augmentée (RA) éducative et ludique. Un CNN entraîné de zéro est comparé à MobileNetV2, ResNet50V2 et EfficientNetB0 pré-entraînés, sous un protocole unique. EfficientNetB0 atteint \bestAcc\,\% d'accuracy et \bestF\,\% de F1 macro ; il n'est pas significativement plus précis que ResNet50V2 ($p = \mcnemarP$) mais 4,6 fois plus rapide. Calibrée par température (ECE de \eceBefore\,\% à \eceAfter\,\%), sa confiance pilote le jeu et l'affichage en RA, directement dans le navigateur du téléphone.
+\end{abstract}
+
+% =====================================================================================
+\section{Introduction et problématique}
+% =====================================================================================
+La RA éducative motive les apprenants mais pose des difficultés techniques~\cite{akcayir2017} ; la ludification a des effets globalement positifs~\cite{hamari2014}. HerbaQuest combine les deux : l'élève vise une plante avec son téléphone, son nom et une fiche pédagogique s'affichent sur la vidéo, et il débloque une carte à collectionner. Le classifieur doit donc être \textbf{précis}, \textbf{robuste} aux photos de téléphone, \textbf{léger} pour le mobile, et sa \textbf{confiance doit être fiable} : un modèle qui se trompe avec assurance enseigne une erreur. Question de recherche : \emph{quel modèle offre le meilleur compromis précision / robustesse / latence, et comment rendre son incertitude utile ?}
+
+% =====================================================================================
+\section{Description et exploration du dataset (EDA)}
+% =====================================================================================
+Le jeu \emph{House Plant Species}~\cite{houseplant} (Kaggle, licence non commerciale) compte \nFiles{} images de \nClasses{} espèces, collectées sur le Web. Il est déséquilibré (rapport \imbalance{} entre classes extrêmes : 383 Monstera contre 46 Yucca à l'entraînement). L'audit image par image mesure dimensions, luminosité et netteté (variance du laplacien), toutes très variables, et calcule des empreintes MD5 et dHash : \nDup{} doublons, \nConflict{} conflit d'étiquette. Enfin, un $k$-NN sur des descripteurs MobileNetV2 non ré-entraînés atteint \knnBaseline\,\% : les classes sont séparables, et ce plancher sert de référence pour juger l'entraînement.
+
+% =====================================================================================
+\section{Prétraitement des données}
+% =====================================================================================
+Chaque constat de l'EDA donne une décision. Les doublons et les images trop petites sont retirés \emph{avant} le découpage (\nRemoved{} images, il en reste \nClean{}), sinon une même photo pourrait être à la fois en entraînement et en test. Le découpage est stratifié 70/15/15 (\nTrain{}, \nVal{}, \nTest{} images) et la perte est pondérée par classe. Les images sont réorientées (EXIF), ramenées à 256\,px puis recadrées en 224\,px (aléatoire à l'entraînement, central à l'évaluation). L'augmentation simule un vrai scan : miroir horizontal, rotation de $\pm$22°, zoom, luminosité, contraste et saturation ; ni miroir vertical ni changement de teinte, qui changeraient la plante~\cite{shorten2019}. Une ablation montre son rôle : sans elle, la validation est un peu plus haute (\ablNoAugVal{} contre \ablAugVal\,\%) mais l'écart avec l'entraînement passe de 0,9 à 7,1 points, et la perte relative sous dégradations de 16,5 à 21,0\,\%.
+
+% =====================================================================================
+\section{Modélisation et choix des algorithmes}
+% =====================================================================================
+Chaque modèle a un rôle : le CNN de référence (2,4\,M paramètres) mesure l'apport du pré-entraînement ; MobileNetV2~\cite{sandler2018} est le candidat mobile ; ResNet50V2~\cite{he2016} teste si la capacité paie ; EfficientNetB0~\cite{tan2019} incarne la mise à l'échelle composée. Les modèles pré-entraînés sur ImageNet reçoivent la même tête (moyenne globale, dense de \hpDense{} unités, dropout \hpDropout{}, \nClasses{} logits) et un transfert en deux phases : tête seule, puis dégel des 30\,\% de couches hautes avec un taux faible. Les hyperparamètres sont choisis par Optuna~\cite{akiba2019} (TPE et élagage médian) : taux $\hpLr$, lissage d'étiquettes \hpSmooth{}. L'arrêt anticipé garde la meilleure époque de validation.
+
+% =====================================================================================
+\section{Évaluation et comparaison des modèles}
+% =====================================================================================
+\textbf{Performances.} Le Tableau~\ref{tab:res} donne les résultats sur \nTest{} images de test. Les modèles pré-entraînés dépassent le CNN de référence de 15 à 19,5 points. EfficientNetB0 est en tête : \bestAcc\,\% d'accuracy (IC bootstrap 95\,\% : [\bestCiLow ; \bestCiHigh]), \bestTop\,\% en top-3, AUC \bestAuc. Le test de McNemar contre ResNet50V2 donne $p = \mcnemarP$ : l'écart n'est pas significatif. Le choix se fait donc sur le coût (Fig.~\ref{fig:tradeoff}) : EfficientNetB0 est 4,6 fois plus rapide (\bestCpu{} contre 89,9\,ms) et 5,5 fois plus léger (\bestSize{} contre 96,2\,Mo).
+
+\begin{table}[!htb]
+\caption{Test (\nTest{} images). Dégr. : accuracy moyenne sur 5 dégradations $\times$ 5 niveaux ; CPU : TFLite, 1 cœur (ms) ; Mo : taille TFLite.}
+\label{tab:res}
+\centering\scriptsize\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Modèle & Par.\,(M) & Acc. & F1 & Top-3 & Dégr. & CPU & Mo\\
+\midrule
+\resultsRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\fig{fig_tradeoff}{0.86\columnwidth}{4cm}
+\caption{Compromis précision / latence (échelle log) ; aire des points $\propto$ taille.}
+\label{fig:tradeoff}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\fig{fig_robustness}{\textwidth}{3.2cm}
+\caption{Accuracy selon le niveau de cinq dégradations simulant une prise de vue au téléphone (niveau 0 : image d'origine).}
+\label{fig:rob}
+\end{figure*}
+
+\textbf{Robustesse et explicabilité.} Sur 25 conditions dégradées (Fig.~\ref{fig:rob} : sous- et surexposition, flou, rotation, bruit)~\cite{hendrycks2019}, EfficientNetB0 garde 79,1\,\% (perte relative de \robBest\,\%) quand le CNN de référence tombe à 51,3\,\%. Le bruit et le flou coûtent le plus. Les cartes Grad-CAM~\cite{selvaraju2017} se concentrent sur les feuilles et les fleurs, pas sur le pot ni le fond. Les erreurs restent entre espèces proches : dragonnier et yucca (Asparagacées), maranta, cténanthe et calathéa (Marantacées), kalanchoé et arbre de jade (Crassulacées).
+
+\textbf{Calibration et jeu.} Le modèle est sous-confiant, effet du lissage d'étiquettes ; une température $T = \tempT$ apprise sur la validation~\cite{guo2017} ramène l'ECE de \eceBefore\,\% à \eceAfter\,\% (Fig.~\ref{fig:calib}). Les seuils du jeu sont choisis sur la validation : au-dessus de \thrHigh, la carte est débloquée (\shareCard\,\% des scans de test, dont \accCard\,\% justes) ; entre \thrLow{} et \thrHigh, un quiz d'observation propose trois espèces (\shareQuiz\,\% des scans, la bonne espèce y figure dans \topQuiz\,\% des cas) ; en dessous, l'élève rescanne. Quand l'espèce reste incertaine, nous sommons les probabilités par famille botanique : « Monstera 0,50 + Pothos 0,40 » donne « Aracées 0,92 », et l'application l'affiche (échelle taxonomique). Cette règle exploite la structure des erreurs observées ; son évaluation chiffrée est intégrée au notebook.
+% Après réexécution du notebook, on peut citer ici les chiffres de la cellule 5.5b (repli sur la famille).
+
+\begin{figure}[!htb]
+\centering
+\fig{fig_calibration}{\columnwidth}{3cm}
+\caption{À gauche : fiabilité avant et après température. À droite : accuracy des scans acceptés selon la part acceptée.}
+\label{fig:calib}
+\end{figure}
+
+\textbf{Déploiement en RA.} Le modèle exporté en TensorFlow Lite pèse \bestSize\,Mo (\quantSize\,Mo quantifié, \quantAcc\,\% d'accuracy sur 300 images). Une application web l'exécute dans le navigateur avec LiteRT.js (WebGPU, ou WebAssembly sur CPU : de 40 à 200\,ms par image sur un portable selon sa charge) : l'étiquette est dessinée sur la vidéo, accrochée au viseur, sans qu'aucune image ne quitte le téléphone. Sur une même image, ses trois premières prédictions sont celles du pipeline Python, dans le même ordre.
+
+% =====================================================================================
+\section{Conclusion et perspectives}
+% =====================================================================================
+Sous un protocole commun, le transfert d'apprentissage surpasse nettement un CNN entraîné de zéro, et le choix final dépend autant du coût et de la robustesse que de la précision. EfficientNetB0 offre le meilleur compromis ; calibré, sa confiance devient une règle du jeu, et l'incertitude du modèle un moment d'apprentissage. Limites : images du Web et non de vrais scans, étiquettes non validées par des botanistes, une seule graine d'entraînement, latence mesurée hors téléphone, RA en 2D. Perspectives : collecter de vrais scans avec l'application, rejeter les plantes hors des \nClasses{} espèces, ancrer l'affichage en 3D (WebXR), et mesurer l'effet sur l'apprentissage des élèves.
+
+\footnotesize
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\bibitem{akcayir2017} M.~Akçayır et G.~Akçayır, \og Advantages and challenges associated with augmented reality for education\fg{}, \emph{Educ. Res. Rev.}, vol.~20, p.~1--11, 2017.
+\bibitem{hamari2014} J.~Hamari, J.~Koivisto et H.~Sarsa, \og Does gamification work?\fg{}, \emph{Proc. HICSS}, 2014, p.~3025--3034.
+\bibitem{houseplant} K.~Gregorowicz, \og House Plant Species\fg{}, Kaggle, \url{kaggle.com/datasets/kacpergregorowicz/house-plant-species}.
+\bibitem{shorten2019} C.~Shorten et T.~M.~Khoshgoftaar, \og A survey on image data augmentation for deep learning\fg{}, \emph{J. Big Data}, vol.~6, 2019.
+\bibitem{sandler2018} M.~Sandler \emph{et al.}, \og MobileNetV2: Inverted residuals and linear bottlenecks\fg{}, \emph{Proc. CVPR}, 2018.
+\bibitem{he2016} K.~He, X.~Zhang, S.~Ren et J.~Sun, \og Identity mappings in deep residual networks\fg{}, \emph{Proc. ECCV}, 2016.
+\bibitem{tan2019} M.~Tan et Q.~Le, \og EfficientNet: Rethinking model scaling for CNNs\fg{}, \emph{Proc. ICML}, 2019.
+\bibitem{akiba2019} T.~Akiba \emph{et al.}, \og Optuna: A next-generation hyperparameter optimization framework\fg{}, \emph{Proc. KDD}, 2019.
+\bibitem{hendrycks2019} D.~Hendrycks et T.~Dietterich, \og Benchmarking neural network robustness to common corruptions\fg{}, \emph{Proc. ICLR}, 2019.
+\bibitem{selvaraju2017} R.~R.~Selvaraju \emph{et al.}, \og Grad-CAM: Visual explanations from deep networks\fg{}, \emph{Proc. ICCV}, 2017.
+\bibitem{guo2017} C.~Guo, G.~Pleiss, Y.~Sun et K.~Q.~Weinberger, \og On calibration of modern neural networks\fg{}, \emph{Proc. ICML}, 2017.
+\end{thebibliography}
+\end{document}
